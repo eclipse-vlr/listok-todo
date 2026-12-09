@@ -5,6 +5,8 @@ const themeKey = 'listok-todo.theme';
 const form = document.querySelector('#add-form');
 const input = document.querySelector('#title-input');
 const list = document.querySelector('#tasks');
+const subtaskTemplate = document.querySelector('#subtask-template');
+const openSubtasks = new Set();
 const toggleCompleted = document.querySelector('#toggle-completed');
 let completedExpanded = true;
 const template = document.querySelector('#task-template');
@@ -98,14 +100,48 @@ function localDate(date = new Date()) {
     String(date.getDate()).padStart(2, '0')].join('-');
 }
 
+function validDue(date) {
+  return typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date);
+}
+
+function renderSubtasks(row, task) {
+  const details = row.querySelector('.subtasks');
+  const steps = task.subtasks || [];
+  details.open = openSubtasks.has(task.id);
+  details.addEventListener('toggle', () => {
+    if (!details.isConnected) return;
+    if (details.open && !openSubtasks.has(task.id)) {
+      openSubtasks.add(task.id);
+      details.classList.add('subtasks-reveal');
+    } else if (!details.open) {
+      openSubtasks.delete(task.id);
+      details.classList.remove('subtasks-reveal');
+    }
+  });
+  details.querySelector('summary span').textContent = `${steps.filter(step => step.done).length}/${steps.length}`;
+  const stepsList = details.querySelector('.subtask-list');
+  for (const step of steps) {
+    const item = subtaskTemplate.content.firstElementChild.cloneNode(true);
+    item.dataset.step = step.id;
+    item.querySelector('input').checked = step.done;
+    item.querySelector('span').textContent = step.title;
+    item.querySelector('button').setAttribute('aria-label', `Удалить подзадачу «${step.title}»`);
+    stepsList.append(item);
+  }
+}
+
 function render() {
-  const focusedRow = document.activeElement?.closest('#tasks li');
+  const focusedRow = document.activeElement?.closest('#tasks > .note');
   const focusedIndex = [...list.children].indexOf(focusedRow);
-  const focusedControl = ['.delete', '.edit', '.pin'].find(selector =>
+  const focusedStep = document.activeElement?.closest('[data-step]');
+  const focusedControl = ['.delete', '.edit', '.pin', '[data-reschedule="0"]', '[data-reschedule="1"]',
+    'summary', '.subtask-form input', '.subtask-form button', '.remove-subtask'].find(selector =>
     document.activeElement?.matches(selector)) || 'input';
   const done = tasks.filter(task => task.done).length;
   if (!done || done !== tasks.length) constellation.classList.remove('celebrating');
-  const counts = { all: tasks.length, active: tasks.length - done, done };
+  const todayKey = localDate();
+  const isDueToday = task => !task.done && validDue(task.due) && task.due <= todayKey;
+  const counts = { all: tasks.length, active: tasks.length - done, today: tasks.filter(isDueToday).length, done };
   const fraction = tasks.length ? done / tasks.length : 0;
   document.querySelector('.dial').style.setProperty('--sweep', `${fraction}turn`);
   document.querySelector('#progress-text').textContent = `Выполнено ${done} из ${tasks.length}`;
@@ -120,7 +156,6 @@ function render() {
   }
   const rows = document.createDocumentFragment();
   const query = search.value.trim().toLocaleLowerCase('ru');
-  const todayKey = localDate();
   const canCollapse = filter === 'all' && !query && done > 0;
   toggleCompleted.hidden = !canCollapse;
   toggleCompleted.setAttribute('aria-expanded', String(completedExpanded));
@@ -128,7 +163,8 @@ function render() {
   const ordered = [...tasks].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
   clearSearch.hidden = !search.value;
   for (const task of ordered) {
-    if (filter !== 'all' && task.done !== (filter === 'done')) continue;
+    if (filter === 'today' ? !isDueToday(task)
+      : filter !== 'all' && task.done !== (filter === 'done')) continue;
     if (canCollapse && !completedExpanded && task.done) continue;
     if (query && !task.title.toLocaleLowerCase('ru').includes(query)) continue;
     const row = template.content.firstElementChild.cloneNode(true);
@@ -147,27 +183,34 @@ function render() {
     pin.setAttribute('aria-pressed', String(Boolean(task.pinned)));
     pin.title = task.pinned ? 'Открепить задачу' : 'Закрепить задачу';
     const due = row.querySelector('.due-date');
-    if (!task.done && /^\d{4}-\d{2}-\d{2}$/.test(task.due)) {
+    if (!task.done && validDue(task.due)) {
       due.hidden = false;
       due.dateTime = task.due;
       due.classList.toggle('overdue', task.due < todayKey);
       due.textContent = task.due < todayKey ? 'Просрочено'
         : task.due === todayKey ? 'Сегодня' : task.due.slice(5).split('-').reverse().join('.');
       due.title = task.due.split('-').reverse().join('.');
+      row.querySelector('.reschedule').hidden = task.due >= todayKey;
     }
+    renderSubtasks(row, task);
     rows.append(row);
   }
   list.replaceChildren(rows);
   document.querySelector('#empty').hidden = list.childElementCount > 0 || canCollapse;
-  const emptyTitles = { all: 'Пока нет задач', active: 'Нет активных задач', done: 'Нет готовых задач' };
+  const emptyTitles = { all: 'Пока нет задач', active: 'Нет активных задач', today: 'На сегодня задач нет', done: 'Нет готовых задач' };
   document.querySelector('#empty-title').textContent = query ? 'Ничего не найдено' : emptyTitles[filter];
-  document.querySelector('#empty-hint').textContent = query ? 'Измените запрос или выберите другой фильтр.' : filter === 'done'
+  document.querySelector('#empty-hint').textContent = query ? 'Измените запрос или выберите другой фильтр.'
+    : filter === 'today' ? 'Здесь появятся задачи на сегодня и просроченные.' : filter === 'done'
     ? 'Здесь появятся задачи, которые вы отметили галочкой.'
     : 'Запишите новую задачу в поле выше.';
   if (focusedRow) {
     const row = [...list.children].find(item => item.dataset.id === focusedRow.dataset.id)
       || list.children[Math.min(focusedIndex, list.childElementCount - 1)];
-    (row?.querySelector(focusedControl) || input).focus();
+    const step = focusedStep && [...(row?.querySelectorAll('[data-step]') || [])]
+      .find(item => item.dataset.step === focusedStep.dataset.step);
+    const control = focusedStep ? step?.querySelector(focusedControl) || row?.querySelector('summary')
+      : row?.querySelector(focusedControl);
+    (control?.closest('[hidden]') ? row?.querySelector('.edit') : control || input)?.focus();
   }
 }
 
@@ -237,6 +280,13 @@ input.addEventListener('input', () => {
 list.addEventListener('change', event => {
   const checkbox = event.target;
   if (!checkbox.matches('input[type=checkbox]')) return;
+  const step = checkbox.closest('[data-step]');
+  if (step) {
+    const checked = checkbox.checked;
+    updateSubtasks(step, steps => steps.map(item => item.id === step.dataset.step ? { ...item, done: checked } : item),
+      checked ? 'Подзадача выполнена.' : 'Подзадача снова активна.');
+    return;
+  }
   const id = checkbox.closest('li').dataset.id;
   const done = checkbox.checked;
   let completedList = false;
@@ -367,6 +417,23 @@ function offerUndo(task) {
 }
 
 list.addEventListener('click', async event => {
+  const reschedule = event.target.closest('[data-reschedule]');
+  if (reschedule) {
+    const id = reschedule.closest('.note').dataset.id;
+    const date = new Date();
+    date.setDate(date.getDate() + Number(reschedule.dataset.reschedule));
+    const saved = await changeTasks(current => current.map(task => task.id === id ? { ...task, due: localDate(date) } : task),
+      'Срок перенесён.', captureTaskPositions);
+    animateTaskPositions();
+    if (saved) revealDue(id);
+    return;
+  }
+  const removeStep = event.target.closest('.remove-subtask');
+  if (removeStep) {
+    const id = removeStep.closest('[data-step]').dataset.step;
+    updateSubtasks(removeStep, steps => steps.filter(step => step.id !== id), 'Подзадача удалена.');
+    return;
+  }
   const pin = event.target.closest('.pin');
   if (pin) {
     const id = pin.closest('li').dataset.id;
@@ -413,6 +480,33 @@ list.addEventListener('click', async event => {
   }
 });
 
+function updateSubtasks(control, update, message) {
+  const id = control.closest('.note').dataset.id;
+  return changeTasks(current => current.map(task => task.id === id
+    ? { ...task, subtasks: update(task.subtasks || []) } : task), message);
+}
+
+list.addEventListener('submit', async event => {
+  if (!event.target.matches('.subtask-form')) return;
+  event.preventDefault();
+  const field = event.target.querySelector('input');
+  const title = field.value.trim();
+  if (!title) return;
+  const id = field.closest('.note').dataset.id;
+  const saved = await updateSubtasks(field, steps => [...steps, { id: crypto.randomUUID(), title, done: false }],
+    'Подзадача добавлена.');
+  if (!saved) {
+    const row = [...list.children].find(item => item.dataset.id === id);
+    const currentField = row?.querySelector('.subtask-form input');
+    if (currentField && !currentField.value) currentField.value = title;
+  }
+});
+
+function revealDue(id) {
+  const row = [...list.children].find(item => item.dataset.id === id);
+  row?.querySelector('.due-date:not([hidden])')?.classList.add('due-reveal');
+}
+
 editForm.addEventListener('submit', async event => {
   event.preventDefault();
   if (savingEdit) return;
@@ -433,8 +527,7 @@ editForm.addEventListener('submit', async event => {
   savingEdit = false;
   if (saved && found) {
     editDialog.close();
-    const row = [...list.children].find(item => item.dataset.id === editingId);
-    row?.querySelector('.due-date:not([hidden])')?.classList.add('due-reveal');
+    revealDue(editingId);
   }
   else editError.textContent = saved ? 'Задача уже удалена.' : 'Не удалось сохранить название. Попробуйте ещё раз.';
 });
