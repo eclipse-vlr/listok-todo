@@ -7,6 +7,8 @@ const input = document.querySelector('#title-input');
 const list = document.querySelector('#tasks');
 const template = document.querySelector('#task-template');
 const filters = document.querySelector('.filters');
+const search = document.querySelector('#task-search');
+const clearSearch = document.querySelector('#clear-search');
 const error = document.querySelector('#input-error');
 const storageError = document.querySelector('#storage-error');
 const status = document.querySelector('#status');
@@ -15,6 +17,7 @@ const undoDuration = 5000;
 const editDialog = document.querySelector('#edit-dialog');
 const editForm = document.querySelector('#edit-form');
 const editInput = document.querySelector('#edit-title');
+const editDue = document.querySelector('#edit-due');
 const editError = document.querySelector('#edit-error');
 let editingId;
 let savingEdit = false;
@@ -88,11 +91,16 @@ function readTasks() {
   return saved;
 }
 
+function localDate(date = new Date()) {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0')].join('-');
+}
+
 function render() {
   const focusedRow = document.activeElement?.closest('#tasks li');
   const focusedIndex = [...list.children].indexOf(focusedRow);
-  const focusedControl = document.activeElement?.matches('.delete') ? '.delete'
-    : document.activeElement?.matches('.edit') ? '.edit' : 'input';
+  const focusedControl = ['.delete', '.edit', '.pin'].find(selector =>
+    document.activeElement?.matches(selector)) || 'input';
   const done = tasks.filter(task => task.done).length;
   if (!done || done !== tasks.length) constellation.classList.remove('celebrating');
   const counts = { all: tasks.length, active: tasks.length - done, done };
@@ -109,8 +117,13 @@ function render() {
     button.querySelector('span').textContent = counts[type];
   }
   const rows = document.createDocumentFragment();
-  for (const task of tasks) {
+  const query = search.value.trim().toLocaleLowerCase('ru');
+  const todayKey = localDate();
+  const ordered = [...tasks].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+  clearSearch.hidden = !search.value;
+  for (const task of ordered) {
     if (filter !== 'all' && task.done !== (filter === 'done')) continue;
+    if (query && !task.title.toLocaleLowerCase('ru').includes(query)) continue;
     const row = template.content.firstElementChild.cloneNode(true);
     row.dataset.id = task.id;
     row.classList.add(paperColors[paperIndex(task)]);
@@ -122,13 +135,26 @@ function render() {
     const remove = row.querySelector('.delete');
     remove.setAttribute('aria-label', `Удалить задачу «${task.title}»`);
     remove.title = 'Удалить задачу';
+    const pin = row.querySelector('.pin');
+    pin.setAttribute('aria-label', `Закрепить задачу «${task.title}»`);
+    pin.setAttribute('aria-pressed', String(Boolean(task.pinned)));
+    pin.title = task.pinned ? 'Открепить задачу' : 'Закрепить задачу';
+    const due = row.querySelector('.due-date');
+    if (!task.done && /^\d{4}-\d{2}-\d{2}$/.test(task.due)) {
+      due.hidden = false;
+      due.dateTime = task.due;
+      due.classList.toggle('overdue', task.due < todayKey);
+      due.textContent = task.due < todayKey ? 'Просрочено'
+        : task.due === todayKey ? 'Сегодня' : task.due.slice(5).split('-').reverse().join('.');
+      due.title = task.due.split('-').reverse().join('.');
+    }
     rows.append(row);
   }
   list.replaceChildren(rows);
   document.querySelector('#empty').hidden = list.childElementCount > 0;
   const emptyTitles = { all: 'Пока нет задач', active: 'Нет активных задач', done: 'Нет готовых задач' };
-  document.querySelector('#empty-title').textContent = emptyTitles[filter];
-  document.querySelector('#empty-hint').textContent = filter === 'done'
+  document.querySelector('#empty-title').textContent = query ? 'Ничего не найдено' : emptyTitles[filter];
+  document.querySelector('#empty-hint').textContent = query ? 'Измените запрос или выберите другой фильтр.' : filter === 'done'
     ? 'Здесь появятся задачи, которые вы отметили галочкой.'
     : 'Запишите новую задачу в поле выше.';
   if (focusedRow) {
@@ -334,12 +360,22 @@ function offerUndo(task) {
 }
 
 list.addEventListener('click', async event => {
+  const pin = event.target.closest('.pin');
+  if (pin) {
+    const id = pin.closest('li').dataset.id;
+    const pinned = pin.getAttribute('aria-pressed') !== 'true';
+    await changeTasks(current => current.map(task => task.id === id ? { ...task, pinned } : task),
+      pinned ? 'Задача закреплена.' : 'Задача откреплена.', captureTaskPositions);
+    animateTaskPositions();
+    return;
+  }
   const edit = event.target.closest('.edit');
   if (edit) {
     const task = tasks.find(item => item.id === edit.closest('li').dataset.id);
     if (!task) return;
     editingId = task.id;
     editInput.value = task.title;
+    editDue.value = task.due || '';
     editError.textContent = '';
     editInput.removeAttribute('aria-invalid');
     editDialog.showModal();
@@ -374,6 +410,7 @@ editForm.addEventListener('submit', async event => {
   event.preventDefault();
   if (savingEdit) return;
   const title = editInput.value.trim();
+  const due = editDue.value;
   if (!title) {
     editError.textContent = 'Введите название задачи.';
     editInput.setAttribute('aria-invalid', 'true');
@@ -384,10 +421,14 @@ editForm.addEventListener('submit', async event => {
   let found = false;
   const saved = await changeTasks(current => {
     found = current.some(task => task.id === editingId);
-    return found ? current.map(task => task.id === editingId ? { ...task, title } : task) : current;
-  }, () => found ? 'Название задачи сохранено.' : 'Задача уже удалена.');
+    return found ? current.map(task => task.id === editingId ? { ...task, title, due } : task) : current;
+  }, () => found ? 'Задача сохранена.' : 'Задача уже удалена.');
   savingEdit = false;
-  if (saved && found) editDialog.close();
+  if (saved && found) {
+    editDialog.close();
+    const row = [...list.children].find(item => item.dataset.id === editingId);
+    row?.querySelector('.due-date:not([hidden])')?.classList.add('due-reveal');
+  }
   else editError.textContent = saved ? 'Задача уже удалена.' : 'Не удалось сохранить название. Попробуйте ещё раз.';
 });
 
@@ -409,20 +450,45 @@ editDialog.addEventListener('close', () => {
 filters.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button || button.dataset.filter === filter) return;
+  captureTaskPositions();
+  filter = button.dataset.filter;
+  render();
+  animateTaskPositions();
+});
+
+search.addEventListener('input', () => {
+  if (!search.value.trim()) captureTaskPositions();
+  render();
+  animateTaskPositions();
+});
+clearSearch.addEventListener('click', () => {
+  captureTaskPositions();
+  search.value = '';
+  render();
+  animateTaskPositions();
+  search.focus();
+});
+
+let previousPositions;
+function captureTaskPositions() {
   const animate = typeof Element.prototype.animate === 'function'
     && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const previous = new Map();
+  previousPositions = null;
   if (animate) {
+    previousPositions = new Map();
     for (const row of list.children) {
-      previous.set(row.dataset.id, {
+      previousPositions.set(row.dataset.id, {
         bounds: row.getBoundingClientRect(),
         opacity: getComputedStyle(row).opacity,
       });
     }
   }
-  filter = button.dataset.filter;
-  render();
-  if (!animate) return;
+}
+
+function animateTaskPositions() {
+  const previous = previousPositions;
+  previousPositions = null;
+  if (!previous) return;
   for (const row of list.children) {
     const start = previous.get(row.dataset.id);
     if (!start) {
@@ -438,7 +504,7 @@ filters.addEventListener('click', event => {
       { transform: 'none', opacity: 1 },
     ], { duration: 220, easing: 'ease-out' });
   }
-});
+}
 
 window.addEventListener('storage', event => {
   if (event.key === storageKey || event.key === null) reloadTasks();
@@ -446,8 +512,7 @@ window.addEventListener('storage', event => {
 
 const today = new Date();
 const dateLabel = document.querySelector('#today');
-dateLabel.dateTime = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'),
-  String(today.getDate()).padStart(2, '0')].join('-');
+dateLabel.dateTime = localDate(today);
 dateLabel.textContent = today.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
 
 initTheme();
