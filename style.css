@@ -807,3 +807,34 @@ input::placeholder {
 @media (prefers-reduced-motion: reduce) {
   .falling-note { display: none; }
 }
+
+.constellation {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  color: #ffe2a5;
+  opacity: 0;
+}
+.constellation path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+}
+.constellation circle { fill: currentColor; }
+@media (prefers-reduced-motion: no-preference) {
+  .constellation.celebrating { animation: constellation-glow 1050ms ease-out; }
+  .constellation.celebrating path { animation: constellation-draw 360ms ease-out both; }
+}
+@keyframes constellation-glow {
+  0%, 100% { opacity: 0; }
+  15%, 65% { opacity: 1; }
+}
+@keyframes constellation-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}

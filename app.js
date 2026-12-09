@@ -12,6 +12,7 @@ const storageError = document.querySelector('#storage-error');
 const status = document.querySelector('#status');
 const undoRegion = document.querySelector('#undo-region');
 const undoDuration = 5000;
+const constellation = document.querySelector('.constellation');
 const pendingDeletes = new Map();
 const deleting = new Set();
 let undoOrder = [];
@@ -86,6 +87,7 @@ function render() {
   const focusedIndex = [...list.children].indexOf(focusedRow);
   const focusedControl = document.activeElement?.matches('.delete') ? 'button' : 'input';
   const done = tasks.filter(task => task.done).length;
+  if (!done || done !== tasks.length) constellation.classList.remove('celebrating');
   const counts = { all: tasks.length, active: tasks.length - done, done };
   const fraction = tasks.length ? done / tasks.length : 0;
   document.querySelector('.dial').style.setProperty('--sweep', `${fraction}turn`);
@@ -194,8 +196,26 @@ list.addEventListener('change', event => {
   if (!checkbox.matches('input[type=checkbox]')) return;
   const id = checkbox.closest('li').dataset.id;
   const done = checkbox.checked;
-  changeTasks(current => current.map(task => task.id === id ? { ...task, done } : task),
-    done ? 'Задача выполнена.' : 'Задача снова активна.');
+  let completedList = false;
+  changeTasks(current => {
+    const changed = current.find(task => task.id === id);
+    if (!changed || changed.done === done) return current;
+    const next = current.map(task => task.id === id ? { ...task, done } : task);
+    completedList = done && next.every(task => task.done);
+    return next;
+  }, done ? 'Задача выполнена.' : 'Задача снова активна.', () => {
+    if (!done) constellation.classList.remove('celebrating');
+    if (completedList && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      constellation.classList.add('celebrating');
+    }
+  });
+});
+
+constellation.addEventListener('animationend', event => {
+  if (event.target === constellation) constellation.classList.remove('celebrating');
+});
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', event => {
+  if (event.matches) constellation.classList.remove('celebrating');
 });
 
 function mergeUndoOrder(order, current, pendingIds) {
