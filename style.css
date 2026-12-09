@@ -721,3 +721,69 @@ input::placeholder {
   .task-label input:checked::after { display: none; }
   .theme-toggle { border: 1px solid CanvasText; }
 }
+
+
+/* Deleted paper slips away; undo controls stay usable without animation. */
+.falling-note {
+  position: fixed;
+  z-index: 20;
+  margin: 0;
+  pointer-events: none;
+  transform-origin: 50% 10%;
+}
+
+#undo-region {
+  position: fixed;
+  z-index: 30;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: min(390px, calc(100% - 32px));
+  max-height: 36vh;
+  overflow-y: auto;
+  display: grid;
+  gap: 8px;
+  padding: 4px;
+}
+
+#undo-region:empty { display: none; }
+
+.undo-toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 10px 9px 15px;
+  border: 1px solid var(--filter-border);
+  border-radius: 14px;
+  background: var(--toggle-bg);
+  color: var(--text);
+  box-shadow: 0 5px 16px var(--note-shadow);
+  font-size: .9rem;
+}
+
+.undo-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.undo-toast button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--filter-border);
+  border-radius: 10px;
+  background: var(--filter-active-bg);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.undo-toast button:hover { border-color: var(--violet); }
+.undo-toast button:disabled { opacity: .6; cursor: default; }
+
+@media (prefers-reduced-motion: reduce) {
+  .falling-note { display: none; }
+}

@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="dark light">
   <title>Листок — список задач</title>
   <link rel="icon" href="icon.svg?v=4" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
   <script>
     // Prevent flash of wrong theme
     (function () {
@@ -19,7 +19,7 @@
       } catch (e) {}
     })();
   </script>
-  <script defer src="app.js?v=4"></script>
+  <script defer src="app.js?v=5"></script>
 </head>
 <body>
   <header class="masthead">
@@ -83,6 +83,7 @@
       <noscript>Включите JavaScript в браузере, чтобы пользоваться списком.</noscript>
     </section>
   </main>
+  <section id="undo-region" aria-label="Отмена удаления"></section>
   <template id="task-template">
     <li class="note">
       <label class="task-label"><input type="checkbox"><span></span></label>

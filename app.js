@@ -10,6 +10,11 @@ const filters = document.querySelector('.filters');
 const error = document.querySelector('#input-error');
 const storageError = document.querySelector('#storage-error');
 const status = document.querySelector('#status');
+const undoRegion = document.querySelector('#undo-region');
+const undoDuration = 5000;
+const pendingDeletes = new Map();
+const deleting = new Set();
+let undoOrder = [];
 const themeToggle = document.querySelector('#theme-toggle');
 const themeColorMeta = document.querySelector('#theme-color');
 let tasks = [];
@@ -131,11 +136,13 @@ function reloadTasks() {
   render();
 }
 
-async function changeTasks(update, message) {
+async function changeTasks(update, message, afterSave) {
   function save() {
-    const next = update(readTasks());
-    localStorage.setItem(storageKey, JSON.stringify(next));
+    const current = readTasks();
+    const next = update(current);
+    if (next !== current) localStorage.setItem(storageKey, JSON.stringify(next));
     tasks = next;
+    if (afterSave) afterSave();
   }
   try {
     if (navigator.locks) await navigator.locks.request(storageKey, save);
@@ -146,7 +153,7 @@ async function changeTasks(update, message) {
     return false;
   }
   storageError.textContent = '';
-  status.textContent = message;
+  status.textContent = typeof message === 'function' ? message() : message;
   render();
   return true;
 }
@@ -191,11 +198,133 @@ list.addEventListener('change', event => {
     done ? 'Задача выполнена.' : 'Задача снова активна.');
 });
 
-list.addEventListener('click', event => {
+function mergeUndoOrder(order, current, pendingIds) {
+  const liveIds = current.map(task => task.id);
+  const known = new Set(order);
+  const keep = new Set([...liveIds, ...pendingIds]);
+  return [...liveIds.filter(id => !known.has(id)), ...order.filter(id => keep.has(id))];
+}
+
+function restoreDeletedTask(current, task, order) {
+  if (current.some(item => item.id === task.id)) return current;
+  const position = order.indexOf(task.id);
+  const following = new Set(position < 0 ? [] : order.slice(position + 1));
+  const index = current.findIndex(item => following.has(item.id));
+  const next = [...current];
+  next.splice(index < 0 ? next.length : index, 0, task);
+  return next;
+}
+
+function animateRemoved(id) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const row = [...list.children].find(item => item.dataset.id === id);
+  if (!row || typeof row.animate !== 'function') return;
+  const rect = row.getBoundingClientRect();
+  const style = getComputedStyle(row);
+  const ghost = row.cloneNode(true);
+  ghost.classList.add('falling-note');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.setAttribute('inert', '');
+  for (const control of ghost.querySelectorAll('button, input')) control.disabled = true;
+  Object.assign(ghost.style, {
+    left: rect.left + 'px',
+    top: rect.top + 'px',
+    width: rect.width + 'px',
+    height: rect.height + 'px',
+    padding: style.padding,
+    minHeight: '0',
+  });
+  document.body.append(ghost);
+  try {
+    const motion = ghost.animate([
+      { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+      { transform: 'translate(4px, -7px) rotate(2deg)', opacity: 1, offset: 0.18 },
+      { transform: 'translate(16px, 85px) rotate(11deg)', opacity: 0 },
+    ], { duration: 420, easing: 'cubic-bezier(.3,.15,.65,1)', fill: 'forwards' });
+    motion.finished.then(() => ghost.remove(), () => ghost.remove());
+    setTimeout(() => ghost.remove(), 600);
+  } catch {
+    ghost.remove();
+  }
+}
+
+function dismissUndo(id) {
+  const entry = pendingDeletes.get(id);
+  if (!entry) return;
+  clearTimeout(entry.timer);
+  const focused = entry.element.contains(document.activeElement);
+  entry.element.remove();
+  pendingDeletes.delete(id);
+  if (!pendingDeletes.size) undoOrder = [];
+  if (focused) (undoRegion.querySelector('button:not(:disabled)') || input).focus();
+}
+
+async function undoDelete(id) {
+  const entry = pendingDeletes.get(id);
+  if (!entry || entry.busy) return;
+  if (Date.now() >= entry.deadline) {
+    dismissUndo(id);
+    return;
+  }
+  entry.busy = true;
+  entry.button.disabled = true;
+  let expired = false;
+  const saved = await changeTasks(current => {
+    expired = Date.now() >= entry.deadline;
+    return expired ? current : restoreDeletedTask(current, entry.task, undoOrder);
+  }, () => expired ? 'Время отмены истекло.' : 'Задача восстановлена.');
+  if (saved || Date.now() >= entry.deadline) {
+    dismissUndo(id);
+  } else {
+    entry.busy = false;
+    entry.button.disabled = false;
+    entry.button.focus();
+  }
+}
+
+function offerUndo(task) {
+  const element = document.createElement('div');
+  element.className = 'undo-toast';
+  const label = document.createElement('span');
+  label.className = 'undo-title';
+  label.textContent = 'Удалена: «' + task.title + '»';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'Отменить';
+  button.setAttribute('aria-label', 'Отменить удаление задачи «' + task.title + '»');
+  element.append(label, button);
+  const entry = { task, element, button, deadline: Date.now() + undoDuration, busy: false };
+  pendingDeletes.set(task.id, entry);
+  button.addEventListener('click', () => undoDelete(task.id));
+  undoRegion.prepend(element);
+  entry.timer = setTimeout(() => {
+    if (!entry.busy) dismissUndo(task.id);
+  }, undoDuration);
+}
+
+list.addEventListener('click', async event => {
   const button = event.target.closest('.delete');
   if (!button) return;
   const id = button.closest('li').dataset.id;
-  changeTasks(current => current.filter(task => task.id !== id), 'Задача удалена.');
+  if (deleting.has(id)) return;
+  deleting.add(id);
+  let removed;
+  let order;
+  try {
+    await changeTasks(current => {
+      removed = current.find(task => task.id === id);
+      if (!removed) return current;
+      order = mergeUndoOrder(undoOrder, current, pendingDeletes.keys());
+      return current.filter(task => task.id !== id);
+    }, () => removed ? 'Задача удалена. Отменить удаление можно в течение пяти секунд.' : 'Задача уже удалена.', () => {
+      if (!removed) return;
+      undoOrder = order;
+      offerUndo(removed);
+      animateRemoved(id);
+    });
+  } finally {
+    deleting.delete(id);
+  }
 });
 
 filters.addEventListener('click', event => {
