@@ -285,6 +285,7 @@ async function undoDelete(id) {
 function offerUndo(task) {
   const element = document.createElement('div');
   element.className = 'undo-toast';
+  element.style.setProperty('--undo-duration', `${undoDuration}ms`);
   const label = document.createElement('span');
   label.className = 'undo-title';
   label.textContent = 'Удалена: «' + task.title + '»';

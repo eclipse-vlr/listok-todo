@@ -748,6 +748,8 @@ input::placeholder {
 #undo-region:empty { display: none; }
 
 .undo-toast {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -783,6 +785,24 @@ input::placeholder {
 
 .undo-toast button:hover { border-color: var(--violet); }
 .undo-toast button:disabled { opacity: .6; cursor: default; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .undo-toast::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: var(--violet);
+    pointer-events: none;
+    transform-origin: left center;
+    animation: undo-countdown var(--undo-duration) linear both;
+  }
+}
+
+@keyframes undo-countdown {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .falling-note { display: none; }
