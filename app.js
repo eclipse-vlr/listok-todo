@@ -329,9 +329,36 @@ list.addEventListener('click', async event => {
 
 filters.addEventListener('click', event => {
   const button = event.target.closest('button');
-  if (!button) return;
+  if (!button || button.dataset.filter === filter) return;
+  const animate = typeof Element.prototype.animate === 'function'
+    && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const previous = new Map();
+  if (animate) {
+    for (const row of list.children) {
+      previous.set(row.dataset.id, {
+        bounds: row.getBoundingClientRect(),
+        opacity: getComputedStyle(row).opacity,
+      });
+    }
+  }
   filter = button.dataset.filter;
   render();
+  if (!animate) return;
+  for (const row of list.children) {
+    const start = previous.get(row.dataset.id);
+    if (!start) {
+      row.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+      continue;
+    }
+    const end = row.getBoundingClientRect();
+    const x = start.bounds.left - end.left;
+    const y = start.bounds.top - end.top;
+    if (!x && !y && start.opacity === '1') continue;
+    row.animate([
+      { transform: `translate(${x}px, ${y}px)`, opacity: start.opacity },
+      { transform: 'none', opacity: 1 },
+    ], { duration: 220, easing: 'ease-out' });
+  }
 });
 
 window.addEventListener('storage', event => {
