@@ -1,6 +1,7 @@
 'use strict';
 
 const storageKey = 'listok-todo.tasks.v1';
+const themeKey = 'listok-todo.theme';
 const form = document.querySelector('#add-form');
 const input = document.querySelector('#title-input');
 const list = document.querySelector('#tasks');
@@ -9,6 +10,8 @@ const filters = document.querySelector('.filters');
 const error = document.querySelector('#input-error');
 const storageError = document.querySelector('#storage-error');
 const status = document.querySelector('#status');
+const themeToggle = document.querySelector('#theme-toggle');
+const themeColorMeta = document.querySelector('#theme-color');
 let tasks = [];
 let filter = 'all';
 let submitting = false;
@@ -19,6 +22,48 @@ function paperIndex(task) {
   if (saved !== -1) return saved;
   // Older tasks have only an ID, title and completion flag.
   return Array.from(task.id).reduce((sum, char) => sum + char.codePointAt(0), 0) % paperColors.length;
+}
+
+function getPreferredTheme() {
+  try {
+    const saved = localStorage.getItem(themeKey);
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {}
+  return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+}
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  if (themeColorMeta) {
+    themeColorMeta.content = theme === 'light' ? '#eef1f8' : '#101526';
+  }
+  if (themeToggle) {
+    themeToggle.setAttribute('aria-label', theme === 'light' ? 'Включить тёмную тему' : 'Включить светлую тему');
+  }
+}
+
+function initTheme() {
+  const theme = getPreferredTheme();
+  applyTheme(theme);
+
+  if (themeToggle) {
+    themeToggle.addEventListener('click', () => {
+      const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      applyTheme(next);
+      try {
+        localStorage.setItem(themeKey, next);
+      } catch {}
+    });
+  }
+
+  // React to system preference changes only when user hasn't chosen manually
+  window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', (e) => {
+    try {
+      if (localStorage.getItem(themeKey) === null) {
+        applyTheme(e.matches ? 'light' : 'dark');
+      }
+    } catch {}
+  });
 }
 
 function readTasks() {
@@ -163,9 +208,12 @@ filters.addEventListener('click', event => {
 window.addEventListener('storage', event => {
   if (event.key === storageKey || event.key === null) reloadTasks();
 });
+
 const today = new Date();
 const dateLabel = document.querySelector('#today');
 dateLabel.dateTime = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'),
   String(today.getDate()).padStart(2, '0')].join('-');
 dateLabel.textContent = today.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+
+initTheme();
 reloadTasks();
