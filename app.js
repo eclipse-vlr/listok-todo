@@ -12,6 +12,12 @@ const storageError = document.querySelector('#storage-error');
 const status = document.querySelector('#status');
 const undoRegion = document.querySelector('#undo-region');
 const undoDuration = 5000;
+const editDialog = document.querySelector('#edit-dialog');
+const editForm = document.querySelector('#edit-form');
+const editInput = document.querySelector('#edit-title');
+const editError = document.querySelector('#edit-error');
+let editingId;
+let savingEdit = false;
 const constellation = document.querySelector('.constellation');
 const pendingDeletes = new Map();
 const deleting = new Set();
@@ -85,7 +91,8 @@ function readTasks() {
 function render() {
   const focusedRow = document.activeElement?.closest('#tasks li');
   const focusedIndex = [...list.children].indexOf(focusedRow);
-  const focusedControl = document.activeElement?.matches('.delete') ? 'button' : 'input';
+  const focusedControl = document.activeElement?.matches('.delete') ? '.delete'
+    : document.activeElement?.matches('.edit') ? '.edit' : 'input';
   const done = tasks.filter(task => task.done).length;
   if (!done || done !== tasks.length) constellation.classList.remove('celebrating');
   const counts = { all: tasks.length, active: tasks.length - done, done };
@@ -109,7 +116,10 @@ function render() {
     row.classList.add(paperColors[paperIndex(task)]);
     row.querySelector('input').checked = task.done;
     row.querySelector('.task-label span').textContent = task.title;
-    const remove = row.querySelector('button');
+    const edit = row.querySelector('.edit');
+    edit.setAttribute('aria-label', `Изменить задачу «${task.title}»`);
+    edit.title = 'Изменить задачу';
+    const remove = row.querySelector('.delete');
     remove.setAttribute('aria-label', `Удалить задачу «${task.title}»`);
     remove.title = 'Удалить задачу';
     rows.append(row);
@@ -324,6 +334,18 @@ function offerUndo(task) {
 }
 
 list.addEventListener('click', async event => {
+  const edit = event.target.closest('.edit');
+  if (edit) {
+    const task = tasks.find(item => item.id === edit.closest('li').dataset.id);
+    if (!task) return;
+    editingId = task.id;
+    editInput.value = task.title;
+    editError.textContent = '';
+    editInput.removeAttribute('aria-invalid');
+    editDialog.showModal();
+    editInput.select();
+    return;
+  }
   const button = event.target.closest('.delete');
   if (!button) return;
   const id = button.closest('li').dataset.id;
@@ -346,6 +368,42 @@ list.addEventListener('click', async event => {
   } finally {
     deleting.delete(id);
   }
+});
+
+editForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (savingEdit) return;
+  const title = editInput.value.trim();
+  if (!title) {
+    editError.textContent = 'Введите название задачи.';
+    editInput.setAttribute('aria-invalid', 'true');
+    editInput.focus();
+    return;
+  }
+  savingEdit = true;
+  let found = false;
+  const saved = await changeTasks(current => {
+    found = current.some(task => task.id === editingId);
+    return found ? current.map(task => task.id === editingId ? { ...task, title } : task) : current;
+  }, () => found ? 'Название задачи сохранено.' : 'Задача уже удалена.');
+  savingEdit = false;
+  if (saved && found) editDialog.close();
+  else editError.textContent = saved ? 'Задача уже удалена.' : 'Не удалось сохранить название. Попробуйте ещё раз.';
+});
+
+editInput.addEventListener('input', () => {
+  editError.textContent = '';
+  editInput.removeAttribute('aria-invalid');
+});
+editForm.querySelector('.edit-cancel').addEventListener('click', () => {
+  if (!savingEdit) editDialog.close();
+});
+editDialog.addEventListener('cancel', event => {
+  if (savingEdit) event.preventDefault();
+});
+editDialog.addEventListener('close', () => {
+  const row = [...list.children].find(item => item.dataset.id === editingId);
+  (row?.querySelector('.edit') || input).focus();
 });
 
 filters.addEventListener('click', event => {

@@ -370,7 +370,7 @@ input::placeholder {
 
 .note :focus-visible { outline-color: #453b70; }
 
-.delete {
+.delete, .edit {
   position: absolute;
   top: clamp(19px, 1.9vw, 30px);
   right: 2%;
@@ -389,6 +389,8 @@ input::placeholder {
   color: #691e2b;
   background: #ffffff63;
 }
+.edit { right: calc(2% + 44px); font-size: 21px; }
+.edit:hover { background: #ffffff63; }
 
 @media (min-width: 521px) {
   #tasks li:last-child:nth-child(odd):not(:first-child) {
@@ -688,12 +690,13 @@ input::placeholder {
     border-width: 36px 11px 50px;
   }
 
-  .delete {
+  .delete, .edit {
     width: 48px;
     height: 48px;
     top: 14px;
     right: 4%;
   }
+  .edit { right: calc(4% + 48px); }
 
   .filters button {
     flex: 1 1 auto;
@@ -837,4 +840,43 @@ input::placeholder {
 @keyframes constellation-draw {
   from { stroke-dashoffset: 1; }
   to { stroke-dashoffset: 0; }
+}
+
+#edit-dialog {
+  width: min(440px, calc(100% - 32px));
+  padding: clamp(16px, 5vw, 28px);
+  border: 1px solid var(--filter-border);
+  border-radius: 20px;
+  background: var(--toggle-bg);
+  color: var(--text);
+  box-shadow: 0 12px 40px var(--note-shadow);
+}
+#edit-dialog::backdrop { background: #0a0c19a6; }
+#edit-heading { margin: 0 0 16px; }
+#edit-title {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--filter-border);
+  border-radius: 10px;
+}
+#edit-title:focus-visible { outline: 2px solid var(--violet); }
+#edit-error { margin: 8px 0; }
+#edit-error:empty { margin: 0; }
+.edit-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.edit-cancel {
+  min-height: 44px;
+  padding-inline: 14px;
+  border: 1px solid var(--filter-border);
+  border-radius: 999px;
+  background: var(--filter-active-bg);
+  color: var(--text);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #edit-dialog[open] { animation: edit-appear 180ms ease-out both; }
+}
+@keyframes edit-appear {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }

@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="dark light">
   <title>Листок — список задач</title>
   <link rel="icon" href="icon.svg?v=4" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
   <script>
     // Prevent flash of wrong theme
     (function () {
@@ -19,7 +19,7 @@
       } catch (e) {}
     })();
   </script>
-  <script defer src="app.js?v=8"></script>
+  <script defer src="app.js?v=9"></script>
 </head>
 <body>
   <header class="masthead">
@@ -90,9 +90,22 @@
     </section>
   </main>
   <section id="undo-region" aria-label="Отмена удаления"></section>
+  <dialog id="edit-dialog" aria-labelledby="edit-heading">
+    <form id="edit-form" novalidate>
+      <h2 id="edit-heading">Изменить задачу</h2>
+      <label for="edit-title">Название задачи</label>
+      <input id="edit-title" type="text" maxlength="300" required autofocus aria-describedby="edit-error">
+      <p id="edit-error" role="alert"></p>
+      <div class="edit-actions">
+        <button type="button" class="edit-cancel">Отмена</button>
+        <button type="submit" class="add">Сохранить</button>
+      </div>
+    </form>
+  </dialog>
   <template id="task-template">
     <li class="note">
       <label class="task-label"><input type="checkbox"><span></span></label>
+      <button class="edit" type="button"><span aria-hidden="true">✎</span></button>
       <button class="delete" type="button"><span aria-hidden="true">×</span></button>
     </li>
   </template>
