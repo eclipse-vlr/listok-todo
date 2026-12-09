@@ -988,3 +988,55 @@ input::placeholder {
 @media (prefers-reduced-motion: no-preference) {
   .subtasks-reveal[open] .subtask-panel { animation: edit-appear 180ms ease-out; }
 }
+
+.new-task-due { margin-top: 6px; color: var(--text); font-size: .88rem; }
+.new-task-due summary { width: fit-content; cursor: pointer; padding: 6px 0; }
+.new-task-due label { display: block; margin-top: 4px; }
+#new-due {
+  min-height: 44px;
+  max-width: 100%;
+  margin: 4px 0 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--filter-border);
+  border-radius: 10px;
+  background: var(--toggle-bg);
+  color: var(--text);
+  font: inherit;
+}
+#tasks > .note,
+#tasks > .note:last-child:nth-child(odd):not(:first-child) {
+  padding-bottom: 36px;
+}
+#tasks > .note::before { border-bottom-width: 28px; }
+.task-label { font: 600 clamp(17px, 1.65vw, 23px)/1.4 system-ui, sans-serif; }
+.pin {
+  min-height: 36px;
+  margin-block: 0;
+  padding: 4px 8px;
+  border-color: #45425072;
+  font-size: .84rem;
+}
+.subtasks { margin-top: 2px; font-size: .88rem; }
+.subtasks summary { padding-block: 5px; }
+@media (max-width: 520px) {
+  .masthead { padding-top: 8px; }
+  main { padding-top: 7px; }
+  h1 { font-size: clamp(32px, 9vw, 42px); margin-bottom: .28em; }
+  #add-form .entry { flex-direction: row; gap: 6px; }
+  #add-form .field { min-height: 44px; padding-inline: 9px; }
+  #add-form .add { width: auto; min-height: 44px; padding-inline: 10px; font-size: .88rem; }
+  .summary { margin: 6px 0 2px; gap: 7px; }
+  .dial { width: 35px; }
+  .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; margin-bottom: 4px; }
+  .filters button { min-height: 36px; padding: 4px 5px; font-size: .76rem; }
+  .task-search { margin-bottom: 7px; }
+  #task-search { min-height: 38px; }
+  #tasks { gap: 7px; }
+  #tasks > .note { padding-top: 45px; min-height: 0; }
+  #tasks > .note::before { border-top-width: 32px; border-bottom-width: 28px; }
+  .task-label { min-height: 36px; }
+  .delete, .edit { top: 4px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .new-task-due[open] input { animation: edit-appear 180ms ease-out; }
+}

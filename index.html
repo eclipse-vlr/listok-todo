@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="dark light">
   <title>Листок — список задач</title>
   <link rel="icon" href="icon.svg?v=4" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
   <script>
     // Prevent flash of wrong theme
     (function () {
@@ -19,7 +19,7 @@
       } catch (e) {}
     })();
   </script>
-  <script defer src="app.js?v=12"></script>
+  <script defer src="app.js?v=13"></script>
 </head>
 <body>
   <header class="masthead">
@@ -48,6 +48,11 @@
           </div>
           <button class="add" type="submit">Добавить</button>
         </div>
+        <details class="new-task-due">
+          <summary>Добавить срок</summary>
+          <label for="new-due">Дата срока</label>
+          <input id="new-due" type="date">
+        </details>
         <p id="input-error" role="alert"></p>
       </form>
     </div>
@@ -76,7 +81,7 @@
       <div class="filters" role="group" aria-label="Показать задачи">
         <button type="button" data-filter="all" aria-pressed="true">Все <span>0</span></button>
         <button type="button" data-filter="active" aria-pressed="false">Активные <span>0</span></button>
-        <button type="button" data-filter="today" aria-pressed="false">На сегодня <span>0</span></button>
+        <button type="button" data-filter="today" aria-pressed="false">Сегодня и просроченные <span>0</span></button>
         <button type="button" data-filter="done" aria-pressed="false">Готовые <span>0</span></button>
       </div>
       <div class="task-search">
@@ -119,7 +124,7 @@
       <button class="edit" type="button"><span aria-hidden="true">✎</span></button>
       <button class="delete" type="button"><span aria-hidden="true">×</span></button>
       <div class="note-details">
-        <button class="pin" type="button" aria-pressed="false"><span aria-hidden="true">◆</span></button>
+        <button class="pin" type="button" aria-pressed="false">Закрепить</button>
         <time class="due-date" hidden></time>
         <div class="reschedule" hidden>
           <button type="button" data-reschedule="0">Сегодня</button>
@@ -127,7 +132,7 @@
         </div>
       </div>
       <details class="subtasks">
-        <summary>Подзадачи <span></span></summary>
+        <summary><span></span></summary>
         <div class="subtask-panel">
           <ul class="subtask-list"></ul>
           <form class="subtask-form">

@@ -4,6 +4,7 @@ const storageKey = 'listok-todo.tasks.v1';
 const themeKey = 'listok-todo.theme';
 const form = document.querySelector('#add-form');
 const input = document.querySelector('#title-input');
+const newDue = document.querySelector('#new-due');
 const list = document.querySelector('#tasks');
 const subtaskTemplate = document.querySelector('#subtask-template');
 const openSubtasks = new Set();
@@ -118,7 +119,8 @@ function renderSubtasks(row, task) {
       details.classList.remove('subtasks-reveal');
     }
   });
-  details.querySelector('summary span').textContent = `${steps.filter(step => step.done).length}/${steps.length}`;
+  details.querySelector('summary span').textContent = steps.length
+    ? `Подзадачи ${steps.filter(step => step.done).length}/${steps.length}` : 'Добавить шаг';
   const stepsList = details.querySelector('.subtask-list');
   for (const step of steps) {
     const item = subtaskTemplate.content.firstElementChild.cloneNode(true);
@@ -182,6 +184,7 @@ function render() {
     pin.setAttribute('aria-label', `Закрепить задачу «${task.title}»`);
     pin.setAttribute('aria-pressed', String(Boolean(task.pinned)));
     pin.title = task.pinned ? 'Открепить задачу' : 'Закрепить задачу';
+    pin.textContent = task.pinned ? 'Закреплено' : 'Закрепить';
     const due = row.querySelector('.due-date');
     if (!task.done && validDue(task.due)) {
       due.hidden = false;
@@ -250,6 +253,7 @@ form.addEventListener('submit', async event => {
   event.preventDefault();
   if (submitting) return;
   const draft = input.value;
+  const due = newDue.value;
   const title = draft.trim();
   if (!title) {
     input.setAttribute('aria-invalid', 'true');
@@ -260,7 +264,7 @@ form.addEventListener('submit', async event => {
   submitting = true;
   const saved = await changeTasks(current => {
     const nextColor = current.length ? (paperIndex(current[0]) + 1) % paperColors.length : 0;
-    return [{ id: crypto.randomUUID(), title, done: false, paper: paperColors[nextColor] }, ...current];
+    return [{ id: crypto.randomUUID(), title, done: false, due, paper: paperColors[nextColor] }, ...current];
   }, 'Задача добавлена.');
   submitting = false;
   if (!saved) return;
@@ -269,6 +273,10 @@ form.addEventListener('submit', async event => {
     render();
   }
   if (input.value === draft) input.value = '';
+  if (newDue.value === due) {
+    newDue.value = '';
+    newDue.closest('details').open = false;
+  }
   input.focus();
 });
 
