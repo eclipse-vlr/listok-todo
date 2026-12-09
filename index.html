@@ -6,50 +6,56 @@
   <meta name="theme-color" content="#214e3d">
   <title>Листок — список задач</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css">
-  <script defer src="app.js"></script>
+  <link rel="stylesheet" href="style.css?v=2">
+  <script defer src="app.js?v=2"></script>
 </head>
 <body>
   <header class="masthead">
-    <span class="brand"><img src="icon.svg" width="32" height="32" alt="">Листок</span>
-    <time id="today"></time>
+    <div class="masthead-inner">
+      <span class="brand"><img src="icon.svg" width="36" height="36" alt="">Листок</span>
+      <time id="today"></time>
+    </div>
   </header>
   <main>
-    <section class="cover" aria-labelledby="title">
+    <div class="planner">
       <h1 id="title">Мои задачи<span>.</span></h1>
-      <p id="progress-text">Выполнено 0 из 0</p>
-      <progress id="progress" value="0" max="1" aria-labelledby="progress-text"></progress>
-      <div class="art" aria-hidden="true">
-        <div class="sheet back"></div>
-        <div class="sheet front"><i class="clip"></i><b></b><i class="line checked"></i><i class="line checked"></i><i class="line"></i></div>
-        <span class="spark">✳</span>
+      <form id="add-form" novalidate>
+        <label for="title-input">Новая задача</label>
+        <div class="entry">
+          <input id="title-input" type="text" placeholder="Что нужно сделать?" maxlength="300" required autocomplete="off" aria-describedby="input-error">
+          <button class="add" type="submit"><span aria-hidden="true">+</span> Добавить</button>
+        </div>
+        <p id="input-error" role="alert"></p>
+      </form>
+      <section class="tasks" aria-label="Список задач">
+        <div class="filters" role="group" aria-label="Показать задачи">
+          <button type="button" data-filter="all" aria-pressed="true">Все <span>0</span></button>
+          <button type="button" data-filter="active" aria-pressed="false">Активные <span>0</span></button>
+          <button type="button" data-filter="done" aria-pressed="false">Готовые <span>0</span></button>
+        </div>
+        <ul id="tasks"></ul>
+        <div id="empty">
+          <div class="empty-note" aria-hidden="true"><i></i><i></i><i></i></div>
+          <h2 id="empty-title">Пока нет задач</h2>
+          <p id="empty-hint">Запишите первую задачу в поле выше.</p>
+        </div>
+      </section>
+      <p id="storage-note"><span class="storage-symbol" aria-hidden="true"></span>Задачи хранятся в этом браузере.</p>
+      <p id="storage-error" role="alert"></p>
+      <p class="sr-only" role="status" id="status"></p>
+      <noscript>Включите JavaScript в браузере, чтобы пользоваться списком.</noscript>
+    </div>
+    <aside class="summary" aria-labelledby="summary-title">
+      <img class="landscape" src="hills.jpg" width="900" height="600" alt="">
+      <div class="summary-body">
+        <h2 id="summary-title">Прогресс</h2>
+        <div class="progress-data">
+          <strong aria-hidden="true"><span id="percent">0</span><small>%</small></strong>
+          <p id="progress-text">Выполнено 0 из 0</p>
+        </div>
+        <progress id="progress" value="0" max="1" aria-labelledby="progress-text"></progress>
       </div>
-    </section>
-    <form id="add-form" novalidate>
-      <label for="title-input">Новая задача</label>
-      <div class="entry">
-        <input id="title-input" type="text" placeholder="Что нужно сделать?" maxlength="300" required autocomplete="off" aria-describedby="input-error">
-        <button class="add" type="submit"><span aria-hidden="true">+</span> Добавить</button>
-      </div>
-      <p id="input-error" role="alert"></p>
-    </form>
-    <section class="tasks" aria-label="Список задач">
-      <div class="filters" role="group" aria-label="Показать задачи">
-        <button type="button" data-filter="all" aria-pressed="true">Все <span>0</span></button>
-        <button type="button" data-filter="active" aria-pressed="false">Активные <span>0</span></button>
-        <button type="button" data-filter="done" aria-pressed="false">Готовые <span>0</span></button>
-      </div>
-      <ul id="tasks"></ul>
-      <div id="empty">
-        <div class="empty-note" aria-hidden="true"><i></i><i></i><i></i></div>
-        <h2 id="empty-title">Пока нет задач</h2>
-        <p id="empty-hint">Запишите первую задачу в поле выше.</p>
-      </div>
-    </section>
-    <p id="storage-note">Задачи хранятся в этом браузере.</p>
-    <p id="storage-error" role="alert"></p>
-    <p class="sr-only" role="status" id="status"></p>
-    <noscript>Включите JavaScript в браузере, чтобы пользоваться списком.</noscript>
+    </aside>
   </main>
   <template id="task-template"><li>
     <label class="task-label"><input type="checkbox"><span></span></label>

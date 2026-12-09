@@ -29,6 +29,7 @@ function render() {
   const focusedControl = document.activeElement?.matches('.delete') ? 'button' : 'input';
   const done = tasks.filter(task => task.done).length;
   const counts = { all: tasks.length, active: tasks.length - done, done };
+  document.querySelector('#percent').textContent = tasks.length ? Math.round(100 * done / tasks.length) : 0;
   document.querySelector('#progress-text').textContent = `Выполнено ${done} из ${tasks.length}`;
   const progress = document.querySelector('#progress');
   progress.max = tasks.length || 1;
@@ -154,5 +155,5 @@ const today = new Date();
 const dateLabel = document.querySelector('#today');
 dateLabel.dateTime = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'),
   String(today.getDate()).padStart(2, '0')].join('-');
-dateLabel.textContent = today.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' });
+dateLabel.textContent = today.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
 reloadTasks();
