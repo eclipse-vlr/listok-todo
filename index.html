@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="dark light">
   <title>Листок — список задач</title>
   <link rel="icon" href="icon.svg?v=4" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=14">
   <script>
     // Prevent flash of wrong theme
     (function () {
@@ -19,7 +19,7 @@
       } catch (e) {}
     })();
   </script>
-  <script defer src="app.js?v=13"></script>
+  <script defer src="app.js?v=14"></script>
 </head>
 <body>
   <header class="masthead">
@@ -55,6 +55,10 @@
         </details>
         <p id="input-error" role="alert"></p>
       </form>
+      <div id="hidden-task-notice" hidden>
+        <span role="status">Задача добавлена, но скрыта текущим фильтром или поиском.</span>
+        <button type="button">Показать задачу</button>
+      </div>
     </div>
 
     <aside class="summary" aria-label="Прогресс задач">

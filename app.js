@@ -5,6 +5,8 @@ const themeKey = 'listok-todo.theme';
 const form = document.querySelector('#add-form');
 const input = document.querySelector('#title-input');
 const newDue = document.querySelector('#new-due');
+const hiddenTaskNotice = document.querySelector('#hidden-task-notice');
+let latestTaskId;
 const list = document.querySelector('#tasks');
 const subtaskTemplate = document.querySelector('#subtask-template');
 const openSubtasks = new Set();
@@ -109,6 +111,16 @@ function renderSubtasks(row, task) {
   const details = row.querySelector('.subtasks');
   const steps = task.subtasks || [];
   details.open = openSubtasks.has(task.id);
+  if (!steps.length) {
+    details.querySelector('summary').addEventListener('click', event => {
+      if (details.open) return;
+      event.preventDefault();
+      openSubtasks.add(task.id);
+      details.open = true;
+      details.classList.add('subtasks-reveal');
+      details.querySelector('.subtask-form input').focus();
+    });
+  }
   details.addEventListener('toggle', () => {
     if (!details.isConnected) return;
     if (details.open && !openSubtasks.has(task.id)) {
@@ -199,6 +211,10 @@ function render() {
     rows.append(row);
   }
   list.replaceChildren(rows);
+  hiddenTaskNotice.hidden = !latestTaskId
+    || !tasks.some(task => task.id === latestTaskId)
+    || [...list.children].some(row => row.dataset.id === latestTaskId);
+  if (hiddenTaskNotice.hidden) latestTaskId = undefined;
   document.querySelector('#empty').hidden = list.childElementCount > 0 || canCollapse;
   const emptyTitles = { all: 'Пока нет задач', active: 'Нет активных задач', today: 'На сегодня задач нет', done: 'Нет готовых задач' };
   document.querySelector('#empty-title').textContent = query ? 'Ничего не найдено' : emptyTitles[filter];
@@ -262,22 +278,31 @@ form.addEventListener('submit', async event => {
     return;
   }
   submitting = true;
+  const id = crypto.randomUUID();
   const saved = await changeTasks(current => {
     const nextColor = current.length ? (paperIndex(current[0]) + 1) % paperColors.length : 0;
-    return [{ id: crypto.randomUUID(), title, done: false, due, paper: paperColors[nextColor] }, ...current];
-  }, 'Задача добавлена.');
+    return [{ id, title, done: false, due, paper: paperColors[nextColor] }, ...current];
+  }, 'Задача добавлена.', () => { latestTaskId = id; });
   submitting = false;
   if (!saved) return;
-  if (filter === 'done') {
-    filter = 'all';
-    render();
-  }
   if (input.value === draft) input.value = '';
   if (newDue.value === due) {
     newDue.value = '';
     newDue.closest('details').open = false;
   }
   input.focus();
+});
+
+hiddenTaskNotice.querySelector('button').addEventListener('click', () => {
+  const id = latestTaskId;
+  captureTaskPositions();
+  filter = 'all';
+  search.value = '';
+  completedExpanded = true;
+  render();
+  animateTaskPositions();
+  const row = [...list.children].find(item => item.dataset.id === id);
+  (row?.querySelector('.task-label input') || input).focus();
 });
 
 input.addEventListener('input', () => {
