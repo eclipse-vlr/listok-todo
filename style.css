@@ -96,7 +96,15 @@ input::placeholder { color: var(--muted); opacity: 1; }
 #input-error:empty, #storage-error:empty { margin: 0; }
 
 .summary { grid-area: summary; width: 100%; max-width: 410px; justify-self: center; padding: 15px 3% 0; text-align: center; }
+@property --sweep {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0turn;
+}
 .dial { --sweep: 0turn; position: relative; aspect-ratio: 1; margin: 8px auto 0; width: 100%; border: 1px solid #b6b5c8; border-radius: 50%; }
+@media (prefers-reduced-motion: no-preference) {
+  .dial { transition: --sweep 420ms ease-out; }
+}
 .ring { position: absolute; inset: -2px; border-radius: 50%; background: conic-gradient(#a6a0ff 0turn var(--sweep), transparent var(--sweep) 1turn); mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px)); }
 .axis { pointer-events: none; position: absolute; opacity: .48; }
 .axis-x { top: 50%; left: -3%; width: 106%; border-top: 1px dashed #b6b5c8; }
