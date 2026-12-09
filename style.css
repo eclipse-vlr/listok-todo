@@ -925,3 +925,33 @@ input::placeholder {
 @media (prefers-reduced-motion: no-preference) {
   .due-reveal { animation: edit-appear 180ms ease-out; }
 }
+
+#toggle-completed:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 12px;
+  padding: 6px 12px;
+  border: 1px solid var(--filter-border);
+  border-radius: 12px;
+  background: var(--toggle-bg);
+  color: var(--text);
+  font: inherit;
+}
+.completed-count { font-variant-numeric: tabular-nums; }
+.completed-arrow {
+  width: 7px;
+  height: 7px;
+  margin: 0 2px 3px 4px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+#toggle-completed[aria-expanded=true] .completed-arrow {
+  margin-bottom: 0;
+  transform: rotate(225deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .completed-arrow { transition: transform 180ms ease-out; }
+}

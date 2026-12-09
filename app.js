@@ -5,6 +5,8 @@ const themeKey = 'listok-todo.theme';
 const form = document.querySelector('#add-form');
 const input = document.querySelector('#title-input');
 const list = document.querySelector('#tasks');
+const toggleCompleted = document.querySelector('#toggle-completed');
+let completedExpanded = true;
 const template = document.querySelector('#task-template');
 const filters = document.querySelector('.filters');
 const search = document.querySelector('#task-search');
@@ -119,10 +121,15 @@ function render() {
   const rows = document.createDocumentFragment();
   const query = search.value.trim().toLocaleLowerCase('ru');
   const todayKey = localDate();
+  const canCollapse = filter === 'all' && !query && done > 0;
+  toggleCompleted.hidden = !canCollapse;
+  toggleCompleted.setAttribute('aria-expanded', String(completedExpanded));
+  toggleCompleted.querySelector('.completed-count').textContent = String(done);
   const ordered = [...tasks].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
   clearSearch.hidden = !search.value;
   for (const task of ordered) {
     if (filter !== 'all' && task.done !== (filter === 'done')) continue;
+    if (canCollapse && !completedExpanded && task.done) continue;
     if (query && !task.title.toLocaleLowerCase('ru').includes(query)) continue;
     const row = template.content.firstElementChild.cloneNode(true);
     row.dataset.id = task.id;
@@ -151,7 +158,7 @@ function render() {
     rows.append(row);
   }
   list.replaceChildren(rows);
-  document.querySelector('#empty').hidden = list.childElementCount > 0;
+  document.querySelector('#empty').hidden = list.childElementCount > 0 || canCollapse;
   const emptyTitles = { all: 'Пока нет задач', active: 'Нет активных задач', done: 'Нет готовых задач' };
   document.querySelector('#empty-title').textContent = query ? 'Ничего не найдено' : emptyTitles[filter];
   document.querySelector('#empty-hint').textContent = query ? 'Измените запрос или выберите другой фильтр.' : filter === 'done'
@@ -470,6 +477,13 @@ clearSearch.addEventListener('click', () => {
 });
 
 let previousPositions;
+toggleCompleted.addEventListener('click', () => {
+  captureTaskPositions();
+  completedExpanded = !completedExpanded;
+  render();
+  animateTaskPositions();
+});
+
 function captureTaskPositions() {
   const animate = typeof Element.prototype.animate === 'function'
     && !matchMedia('(prefers-reduced-motion: reduce)').matches;
