@@ -12,6 +12,14 @@ const status = document.querySelector('#status');
 let tasks = [];
 let filter = 'all';
 let submitting = false;
+const paperColors = ['amber', 'blue', 'lilac'];
+
+function paperIndex(task) {
+  const saved = paperColors.indexOf(task.paper);
+  if (saved !== -1) return saved;
+  // Older tasks have only an ID, title and completion flag.
+  return Array.from(task.id).reduce((sum, char) => sum + char.codePointAt(0), 0) % paperColors.length;
+}
 
 function readTasks() {
   const raw = localStorage.getItem(storageKey);
@@ -29,7 +37,8 @@ function render() {
   const focusedControl = document.activeElement?.matches('.delete') ? 'button' : 'input';
   const done = tasks.filter(task => task.done).length;
   const counts = { all: tasks.length, active: tasks.length - done, done };
-  document.querySelector('#percent').textContent = tasks.length ? Math.round(100 * done / tasks.length) : 0;
+  const fraction = tasks.length ? done / tasks.length : 0;
+  document.querySelector('.dial').style.setProperty('--sweep', `${fraction}turn`);
   document.querySelector('#progress-text').textContent = `Выполнено ${done} из ${tasks.length}`;
   const progress = document.querySelector('#progress');
   progress.max = tasks.length || 1;
@@ -45,6 +54,7 @@ function render() {
     if (filter !== 'all' && task.done !== (filter === 'done')) continue;
     const row = template.content.firstElementChild.cloneNode(true);
     row.dataset.id = task.id;
+    row.classList.add(paperColors[paperIndex(task)]);
     row.querySelector('input').checked = task.done;
     row.querySelector('.task-label span').textContent = task.title;
     const remove = row.querySelector('button');
@@ -108,8 +118,10 @@ form.addEventListener('submit', async event => {
     return;
   }
   submitting = true;
-  const saved = await changeTasks(current =>
-    [{ id: crypto.randomUUID(), title, done: false }, ...current], 'Задача добавлена.');
+  const saved = await changeTasks(current => {
+    const nextColor = current.length ? (paperIndex(current[0]) + 1) % paperColors.length : 0;
+    return [{ id: crypto.randomUUID(), title, done: false, paper: paperColors[nextColor] }, ...current];
+  }, 'Задача добавлена.');
   submitting = false;
   if (!saved) return;
   if (filter === 'done') {
