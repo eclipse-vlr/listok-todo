@@ -183,9 +183,10 @@ function render() {
   const focusedRow = document.activeElement?.closest('#tasks > .note');
   const focusedIndex = [...list.children].indexOf(focusedRow);
   const focusedStep = document.activeElement?.closest('[data-step]');
-  const focusedControl = ['.delete', '.edit', '.pin', '[data-reschedule="0"]', '[data-reschedule="1"]',
-    'summary', '.subtask-form input', '.subtask-form button', '.remove-subtask'].find(selector =>
-    document.activeElement?.matches(selector)) || 'input';
+  const focusedControl = document.activeElement?.closest('.task-actions')
+    ? '.task-actions-toggle'
+    : ['.subtasks > summary', '.subtask-form input', '.subtask-form button', '.remove-subtask'].find(selector =>
+      document.activeElement?.matches(selector)) || 'input';
   const done = tasks.filter(task => task.done).length;
   if (!done || done !== tasks.length) constellation.classList.remove('celebrating');
   const todayKey = localDate();
@@ -221,6 +222,8 @@ function render() {
     row.classList.add(paperColors[paperIndex(task)]);
     row.querySelector('input').checked = task.done;
     row.querySelector('.task-label span').textContent = task.title;
+    const actions = row.querySelector('.task-actions-toggle');
+    actions.setAttribute('aria-label', `Действия с задачей «${task.title}»`);
     const edit = row.querySelector('.edit');
     edit.setAttribute('aria-label', `Изменить задачу «${task.title}»`);
     edit.title = 'Изменить задачу';
@@ -228,10 +231,12 @@ function render() {
     remove.setAttribute('aria-label', `Удалить задачу «${task.title}»`);
     remove.title = 'Удалить задачу';
     const pin = row.querySelector('.pin');
-    pin.setAttribute('aria-label', `Закрепить задачу «${task.title}»`);
+    pin.setAttribute('aria-label', `Закрепление задачи «${task.title}»`);
     pin.setAttribute('aria-pressed', String(Boolean(task.pinned)));
     pin.title = task.pinned ? 'Открепить задачу' : 'Закрепить задачу';
-    pin.textContent = task.pinned ? 'Закреплено' : 'Закрепить';
+    pin.textContent = task.pinned ? 'Открепить' : 'Закрепить';
+    row.querySelector('.pin-indicator').hidden = !task.pinned;
+    row.querySelector('.note-details').hidden = !task.pinned && (task.done || !validDue(task.due));
     const due = row.querySelector('.due-date');
     if (!task.done && validDue(task.due)) {
       due.hidden = false;
@@ -262,9 +267,9 @@ function render() {
       || list.children[Math.min(focusedIndex, list.childElementCount - 1)];
     const step = focusedStep && [...(row?.querySelectorAll('[data-step]') || [])]
       .find(item => item.dataset.step === focusedStep.dataset.step);
-    const control = focusedStep ? step?.querySelector(focusedControl) || row?.querySelector('summary')
+    const control = focusedStep ? step?.querySelector(focusedControl) || row?.querySelector('.subtasks > summary')
       : row?.querySelector(focusedControl);
-    (control?.closest('[hidden]') ? row?.querySelector('.edit') : control || input)?.focus();
+    (control?.closest('[hidden]') ? row?.querySelector('.task-actions-toggle') || input : control || input)?.focus();
   }
 }
 
@@ -490,10 +495,37 @@ function offerUndo(task) {
   }, undoDuration);
 }
 
+function closeTaskActions(menu, restoreFocus = false) {
+  if (!menu?.open) return;
+  const hadFocus = menu.contains(document.activeElement);
+  menu.open = false;
+  if (restoreFocus || hadFocus) menu.querySelector('.task-actions-toggle').focus();
+}
+
+function closeOtherTaskActions(event) {
+  const activeMenu = event.target.closest('.task-actions');
+  for (const menu of list.querySelectorAll('.task-actions[open]')) {
+    if (menu !== activeMenu) closeTaskActions(menu);
+  }
+}
+
+function handleTaskActionsEscape(event) {
+  if (event.key !== 'Escape') return;
+  const menu = event.target.closest('.task-actions[open]');
+  if (!menu) return;
+  event.preventDefault();
+  closeTaskActions(menu, true);
+}
+
+document.addEventListener('click', closeOtherTaskActions);
+document.addEventListener('focusin', closeOtherTaskActions);
+list.addEventListener('keydown', handleTaskActionsEscape);
+
 list.addEventListener('click', async event => {
   const reschedule = event.target.closest('[data-reschedule]');
   if (reschedule) {
     const id = reschedule.closest('.note').dataset.id;
+    closeTaskActions(reschedule.closest('.task-actions'), true);
     const date = new Date();
     date.setDate(date.getDate() + Number(reschedule.dataset.reschedule));
     const saved = await changeTasks(current => current.map(task => task.id === id ? { ...task, due: localDate(date) } : task),
@@ -512,6 +544,7 @@ list.addEventListener('click', async event => {
   if (pin) {
     const id = pin.closest('li').dataset.id;
     const pinned = pin.getAttribute('aria-pressed') !== 'true';
+    closeTaskActions(pin.closest('.task-actions'), true);
     await changeTasks(current => current.map(task => task.id === id ? { ...task, pinned } : task),
       pinned ? 'Задача закреплена.' : 'Задача откреплена.', captureTaskPositions);
     animateTaskPositions();
@@ -521,6 +554,7 @@ list.addEventListener('click', async event => {
   if (edit) {
     const task = tasks.find(item => item.id === edit.closest('li').dataset.id);
     if (!task) return;
+    closeTaskActions(edit.closest('.task-actions'), true);
     editingId = task.id;
     editInput.value = task.title;
     editDue.value = task.due || '';
@@ -534,6 +568,7 @@ list.addEventListener('click', async event => {
   if (!button) return;
   const id = button.closest('li').dataset.id;
   if (deleting.has(id)) return;
+  closeTaskActions(button.closest('.task-actions'), true);
   deleting.add(id);
   let removed;
   let order;
@@ -645,7 +680,7 @@ editDialog.addEventListener('cancel', event => {
 });
 editDialog.addEventListener('close', () => {
   const row = [...list.children].find(item => item.dataset.id === editingId);
-  (row?.querySelector('.edit') || input).focus();
+  (row?.querySelector('.task-actions-toggle') || input).focus();
 });
 
 filters.addEventListener('click', event => {

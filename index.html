@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="dark light">
   <title>Листок — список задач</title>
   <link rel="icon" href="icon.svg?v=4" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=15">
   <script>
     // Prevent flash of wrong theme
     (function () {
@@ -19,7 +19,7 @@
       } catch (e) {}
     })();
   </script>
-  <script defer src="app.js?v=16"></script>
+  <script defer src="app.js?v=17"></script>
 </head>
 <body>
   <header class="masthead">
@@ -125,16 +125,22 @@
   <template id="task-template">
     <li class="note">
       <label class="task-label"><input type="checkbox"><span></span></label>
-      <button class="edit" type="button"><span aria-hidden="true">✎</span></button>
-      <button class="delete" type="button"><span aria-hidden="true">×</span></button>
-      <div class="note-details">
-        <button class="pin" type="button" aria-pressed="false">Закрепить</button>
+      <div class="note-details" hidden>
+        <span class="pin-indicator" hidden>Закреплено</span>
         <time class="due-date" hidden></time>
-        <div class="reschedule" hidden>
-          <button type="button" data-reschedule="0">Сегодня</button>
-          <button type="button" data-reschedule="1">Завтра</button>
-        </div>
       </div>
+      <details class="task-actions">
+        <summary class="task-actions-toggle" aria-label="Действия с задачей"><span aria-hidden="true">⋯</span></summary>
+        <div class="action-panel">
+          <button class="edit" type="button">Изменить</button>
+          <button class="pin" type="button" aria-pressed="false">Закрепить</button>
+          <div class="reschedule" hidden>
+            <button type="button" data-reschedule="0">Перенести на сегодня</button>
+            <button type="button" data-reschedule="1">Перенести на завтра</button>
+          </div>
+          <button class="delete" type="button">Удалить</button>
+        </div>
+      </details>
       <details class="subtasks">
         <summary><span></span></summary>
         <div class="subtask-panel">

@@ -1074,3 +1074,79 @@ input::placeholder {
     border-bottom-width: 12px;
   }
 }
+
+
+/* Compact paper cards: only the task and its metadata are visible by default. */
+.note-details[hidden], .pin-indicator[hidden] { display: none; }
+.note-details { gap: 5px 8px; }
+.pin-indicator {
+  color: #403751;
+  font: 600 .8rem/1.5 system-ui, sans-serif;
+}
+.pin-indicator::before { content: "◆ "; font-size: .75em; }
+
+.task-actions-toggle {
+  position: absolute;
+  top: 5px;
+  right: 3%;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  color: #454250;
+  font: 600 26px/1 system-ui, sans-serif;
+  cursor: pointer;
+  list-style: none;
+}
+.task-actions-toggle::-webkit-details-marker { display: none; }
+.task-actions-toggle:hover,
+.task-actions[open] > .task-actions-toggle {
+  background: #ffffff75;
+  border-color: #45425072;
+}
+
+.task-actions:not([open]) > .action-panel { display: none; }
+.action-panel {
+  display: grid;
+  gap: 2px;
+  margin-block: 8px;
+  padding: 4px;
+  border: 1px solid #45425072;
+  border-radius: 10px;
+  background: #fffaf0a6;
+}
+.action-panel .reschedule[hidden] { display: none; }
+.action-panel .reschedule:not([hidden]) { display: grid; gap: 2px; }
+.action-panel button {
+  position: static;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 44px;
+  padding: 8px 10px;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #30283e;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: 600 .9rem/1.35 system-ui, sans-serif;
+}
+.action-panel button:hover { background: #ffffffb3; border-color: #45425072; }
+.action-panel .delete { color: #811d29; }
+@media (max-width: 520px) {
+  #tasks > .note { padding-top: 52px; }
+  #tasks > .note:has(.task-actions[open]) { padding-bottom: 36px; }
+  #tasks > .note:has(.task-actions[open])::before { border-bottom-width: 28px; }
+  .task-actions-toggle { right: 4%; }
+}
+@media (forced-colors: active) {
+  .task-actions-toggle, .action-panel { border: 1px solid CanvasText; }
+  .action-panel .delete, .pin-indicator { color: CanvasText; }
+}
