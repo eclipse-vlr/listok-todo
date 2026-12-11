@@ -90,23 +90,54 @@ function initTheme() {
   });
 }
 
-function readTasks() {
-  const raw = localStorage.getItem(storageKey);
-  if (raw === null) return [];
-  const saved = JSON.parse(raw);
-  if (!Array.isArray(saved) || !saved.every(task =>
-    task && typeof task.id === 'string' && typeof task.title === 'string' && typeof task.done === 'boolean'
-  )) throw new Error('Invalid task list');
+function validTaskItem(item) {
+  return item && typeof item === 'object' && !Array.isArray(item)
+    && typeof item.id === 'string' && item.id.trim() !== ''
+    && typeof item.title === 'string' && typeof item.done === 'boolean';
+}
+
+function validateTasks(saved) {
+  if (!Array.isArray(saved)) throw new Error('Invalid task list');
+  const ids = new Set();
+  for (const task of saved) {
+    if (!validTaskItem(task) || ids.has(task.id)) throw new Error('Invalid task');
+    ids.add(task.id);
+    // Older tasks need only id, title and done. Unknown fields are preserved.
+    if (task.due !== undefined && task.due !== '' && !validDue(task.due)) {
+      throw new Error('Invalid due date');
+    }
+    if (task.pinned !== undefined && typeof task.pinned !== 'boolean') {
+      throw new Error('Invalid pinned flag');
+    }
+    if (task.subtasks !== undefined) {
+      if (!Array.isArray(task.subtasks)) throw new Error('Invalid subtask list');
+      const stepIds = new Set();
+      for (const step of task.subtasks) {
+        if (!validTaskItem(step) || stepIds.has(step.id)) throw new Error('Invalid subtask');
+        stepIds.add(step.id);
+      }
+    }
+  }
   return saved;
 }
 
+function readTasks() {
+  const raw = localStorage.getItem(storageKey);
+  return raw === null ? [] : validateTasks(JSON.parse(raw));
+}
+
 function localDate(date = new Date()) {
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'),
+  return [String(date.getFullYear()).padStart(4, '0'), String(date.getMonth() + 1).padStart(2, '0'),
     String(date.getDate()).padStart(2, '0')].join('-');
 }
 
 function validDue(date) {
-  return typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date);
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const [year, month, day] = date.split('-').map(Number);
+  if (!year || month < 1 || month > 12 || day < 1) return false;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return day <= days[month - 1];
 }
 
 function renderSubtasks(row, task) {
@@ -242,7 +273,7 @@ function reloadTasks() {
     tasks = readTasks();
     storageError.textContent = '';
   } catch {
-    storageError.textContent = 'Не удалось прочитать список. Проверьте доступ к хранилищу браузера.';
+    storageError.textContent = 'Не удалось прочитать список: данные повреждены или хранилище недоступно. Исходные данные не изменены.';
   }
   render();
 }
@@ -251,7 +282,7 @@ async function changeTasks(update, message, afterSave) {
   function save() {
     const current = readTasks();
     const next = update(current);
-    if (next !== current) localStorage.setItem(storageKey, JSON.stringify(next));
+    if (next !== current) localStorage.setItem(storageKey, JSON.stringify(validateTasks(next)));
     tasks = next;
     if (afterSave) afterSave();
   }
@@ -259,7 +290,7 @@ async function changeTasks(update, message, afterSave) {
     if (navigator.locks) await navigator.locks.request(storageKey, save);
     else save();
   } catch {
-    storageError.textContent = 'Не удалось сохранить изменение. Проверьте доступ к хранилищу браузера и попробуйте ещё раз.';
+    storageError.textContent = 'Не удалось сохранить изменение. Проверьте доступ к хранилищу браузера и состояние данных.';
     render();
     return false;
   }
@@ -279,6 +310,12 @@ form.addEventListener('submit', async event => {
     input.setAttribute('aria-invalid', 'true');
     error.textContent = 'Введите название задачи.';
     input.focus();
+    return;
+  }
+  if (newDue.validity.badInput || (due && !validDue(due))) {
+    error.textContent = 'Укажите корректную дату срока.';
+    newDue.closest('details').open = true;
+    newDue.focus();
     return;
   }
   submitting = true;
@@ -577,6 +614,11 @@ editForm.addEventListener('submit', async event => {
     editInput.focus();
     return;
   }
+  if (editDue.validity.badInput || (due && !validDue(due))) {
+    editError.textContent = 'Укажите корректную дату срока.';
+    editDue.focus();
+    return;
+  }
   savingEdit = true;
   let found = false;
   const saved = await changeTasks(current => {
@@ -676,10 +718,27 @@ window.addEventListener('storage', event => {
   if (event.key === storageKey || event.key === null) reloadTasks();
 });
 
-const today = new Date();
 const dateLabel = document.querySelector('#today');
-dateLabel.dateTime = localDate(today);
-dateLabel.textContent = today.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
 
+function refreshDate(now = new Date()) {
+  const date = localDate(now);
+  if (dateLabel.dateTime === date) return false;
+  dateLabel.dateTime = date;
+  dateLabel.textContent = now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+  return true;
+}
+
+function refreshBoardDate() {
+  if (refreshDate()) render();
+}
+
+// Timers may be throttled while the tab is hidden. Refresh immediately on return.
+setInterval(refreshBoardDate, 30000);
+window.addEventListener('focus', refreshBoardDate);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refreshBoardDate();
+});
+
+refreshDate();
 initTheme();
 reloadTasks();
