@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="dark light">
   <title>Листок — список задач</title>
   <link rel="icon" href="icon.svg?v=4" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=17">
   <script>
     // Prevent flash of wrong theme
     (function () {
@@ -19,7 +19,7 @@
       } catch (e) {}
     })();
   </script>
-  <script defer src="app.js?v=17"></script>
+  <script defer src="app.js?v=18"></script>
 </head>
 <body>
   <header class="masthead">
@@ -82,13 +82,18 @@
     </aside>
 
     <section class="tasks" aria-label="Список задач">
-      <div class="filters" role="group" aria-label="Показать задачи">
-        <button type="button" data-filter="all" aria-pressed="true">Все <span>0</span></button>
-        <button type="button" data-filter="active" aria-pressed="false">Активные <span>0</span></button>
-        <button type="button" data-filter="today" aria-pressed="false">Сегодня и просроченные <span>0</span></button>
-        <button type="button" data-filter="done" aria-pressed="false">Готовые <span>0</span></button>
+      <div class="board-toolbar">
+        <div class="filters" role="group" aria-label="Показать задачи">
+          <button type="button" data-filter="all" aria-pressed="true">Все</button>
+          <button type="button" data-filter="active" aria-pressed="false">Активные</button>
+          <button type="button" data-filter="today" aria-pressed="false" title="Сегодня и просроченные" aria-label="Сегодня и просроченные">Сегодня</button>
+          <button type="button" data-filter="done" aria-pressed="false">Готовые</button>
+        </div>
+        <button id="search-toggle" type="button" aria-controls="search-panel" aria-expanded="false" aria-label="Открыть поиск" title="Открыть поиск">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+        </button>
       </div>
-      <div class="task-search">
+      <div id="search-panel" class="task-search" hidden>
         <label class="sr-only" for="task-search">Поиск задач</label>
         <input id="task-search" type="search" placeholder="Поиск по названию" autocomplete="off">
         <button id="clear-search" type="button" aria-label="Очистить поиск" hidden>×</button>
@@ -134,6 +139,7 @@
         <div class="action-panel">
           <button class="edit" type="button">Изменить</button>
           <button class="pin" type="button" aria-pressed="false">Закрепить</button>
+          <button class="add-step" type="button">Добавить подзадачу</button>
           <div class="reschedule" hidden>
             <button type="button" data-reschedule="0">Перенести на сегодня</button>
             <button type="button" data-reschedule="1">Перенести на завтра</button>
@@ -141,7 +147,7 @@
           <button class="delete" type="button">Удалить</button>
         </div>
       </details>
-      <details class="subtasks">
+      <details class="subtasks" hidden>
         <summary><span></span></summary>
         <div class="subtask-panel">
           <ul class="subtask-list"></ul>

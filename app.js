@@ -18,6 +18,8 @@ const template = document.querySelector('#task-template');
 const filters = document.querySelector('.filters');
 const search = document.querySelector('#task-search');
 const clearSearch = document.querySelector('#clear-search');
+const searchToggle = document.querySelector('#search-toggle');
+const searchPanel = document.querySelector('#search-panel');
 const error = document.querySelector('#input-error');
 const storageError = document.querySelector('#storage-error');
 const status = document.querySelector('#status');
@@ -140,11 +142,17 @@ function validDue(date) {
   return day <= days[month - 1];
 }
 
+function showSubtasks(count, open, draft) {
+  return count > 0 || open || draft.length > 0;
+}
+
 function renderSubtasks(row, task) {
   const details = row.querySelector('.subtasks');
   const steps = task.subtasks || [];
+  const draft = subtaskDrafts.get(task.id) || '';
   details.open = openSubtasks.has(task.id);
-  details.querySelector('.subtask-form input').value = subtaskDrafts.get(task.id) || '';
+  details.hidden = !showSubtasks(steps.length, details.open, draft);
+  details.querySelector('.subtask-form input').value = draft;
   details.querySelector('.subtask-form button').disabled = submittingSubtasks.has(task.id);
   if (!steps.length) {
     details.querySelector('summary').addEventListener('click', event => {
@@ -164,6 +172,11 @@ function renderSubtasks(row, task) {
     } else if (!details.open) {
       openSubtasks.delete(task.id);
       details.classList.remove('subtasks-reveal');
+      if (!showSubtasks(steps.length, false, subtaskDrafts.get(task.id) || '')) {
+        const hadFocus = details.contains(document.activeElement);
+        details.hidden = true;
+        if (hadFocus) row.querySelector('.task-actions-toggle').focus();
+      }
     }
   });
   details.querySelector('summary span').textContent = steps.length
@@ -202,7 +215,9 @@ function render() {
   for (const button of filters.querySelectorAll('button')) {
     const type = button.dataset.filter;
     button.setAttribute('aria-pressed', String(type === filter));
-    button.querySelector('span').textContent = counts[type];
+    const label = type === 'today' ? 'Сегодня и просроченные' : button.textContent.trim();
+    button.setAttribute('aria-label', label + ': ' + counts[type]);
+    button.title = label + ': ' + counts[type];
   }
   const rows = document.createDocumentFragment();
   const query = search.value.trim().toLocaleLowerCase('ru');
@@ -522,6 +537,18 @@ document.addEventListener('focusin', closeOtherTaskActions);
 list.addEventListener('keydown', handleTaskActionsEscape);
 
 list.addEventListener('click', async event => {
+  const addStep = event.target.closest('.add-step');
+  if (addStep) {
+    const row = addStep.closest('.note');
+    closeTaskActions(addStep.closest('.task-actions'), true);
+    const details = row.querySelector('.subtasks');
+    openSubtasks.add(row.dataset.id);
+    details.hidden = false;
+    details.open = true;
+    details.classList.add('subtasks-reveal');
+    details.querySelector('.subtask-form input').focus();
+    return;
+  }
   const reschedule = event.target.closest('[data-reschedule]');
   if (reschedule) {
     const id = reschedule.closest('.note').dataset.id;
@@ -690,6 +717,32 @@ filters.addEventListener('click', event => {
   filter = button.dataset.filter;
   render();
   animateTaskPositions();
+});
+
+function setSearchExpanded(expanded) {
+  searchPanel.hidden = !expanded;
+  searchToggle.setAttribute('aria-expanded', String(expanded));
+  const label = expanded ? 'Закрыть поиск и сбросить запрос' : 'Открыть поиск';
+  searchToggle.setAttribute('aria-label', label);
+  searchToggle.title = label;
+  if (expanded) {
+    search.focus();
+    return;
+  }
+  if (search.value) {
+    captureTaskPositions();
+    search.value = '';
+    render();
+    animateTaskPositions();
+  }
+  searchToggle.focus();
+}
+
+searchToggle.addEventListener('click', () => setSearchExpanded(searchPanel.hidden));
+searchPanel.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  setSearchExpanded(false);
 });
 
 search.addEventListener('input', () => {
