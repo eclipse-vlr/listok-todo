@@ -10,6 +10,8 @@ let latestTaskId;
 const list = document.querySelector('#tasks');
 const subtaskTemplate = document.querySelector('#subtask-template');
 const openSubtasks = new Set();
+const subtaskDrafts = new Map();
+const submittingSubtasks = new Set();
 const toggleCompleted = document.querySelector('#toggle-completed');
 let completedExpanded = true;
 const template = document.querySelector('#task-template');
@@ -111,6 +113,8 @@ function renderSubtasks(row, task) {
   const details = row.querySelector('.subtasks');
   const steps = task.subtasks || [];
   details.open = openSubtasks.has(task.id);
+  details.querySelector('.subtask-form input').value = subtaskDrafts.get(task.id) || '';
+  details.querySelector('.subtask-form button').disabled = submittingSubtasks.has(task.id);
   if (!steps.length) {
     details.querySelector('summary').addEventListener('click', event => {
       if (details.open) return;
@@ -513,27 +517,49 @@ list.addEventListener('click', async event => {
   }
 });
 
-function updateSubtasks(control, update, message) {
+function updateSubtasks(control, update, message, afterSave) {
   const id = control.closest('.note').dataset.id;
   return changeTasks(current => current.map(task => task.id === id
-    ? { ...task, subtasks: update(task.subtasks || []) } : task), message);
+    ? { ...task, subtasks: update(task.subtasks || []) } : task), message, afterSave);
 }
+
+list.addEventListener('input', event => {
+  const field = event.target;
+  if (!field.matches('.subtask-form input')) return;
+  const id = field.closest('.note').dataset.id;
+  if (field.value) subtaskDrafts.set(id, field.value);
+  else subtaskDrafts.delete(id);
+});
 
 list.addEventListener('submit', async event => {
   if (!event.target.matches('.subtask-form')) return;
   event.preventDefault();
   const field = event.target.querySelector('input');
-  const title = field.value.trim();
-  if (!title) return;
   const id = field.closest('.note').dataset.id;
-  const saved = await updateSubtasks(field, steps => [...steps, { id: crypto.randomUUID(), title, done: false }],
-    'Подзадача добавлена.');
-  if (!saved) {
+  if (submittingSubtasks.has(id)) return;
+  const draft = field.value;
+  const title = draft.trim();
+  if (!title) return;
+  subtaskDrafts.set(id, draft);
+  submittingSubtasks.add(id);
+  event.target.querySelector('button').disabled = true;
+  let added = false;
+  try {
+    await updateSubtasks(field, steps => {
+      added = true;
+      return [...steps, { id: crypto.randomUUID(), title, done: false }];
+    }, () => added ? 'Подзадача добавлена.' : 'Задача уже удалена.', () => {
+      // Clear only the submitted draft, not text typed while saving.
+      if (added && subtaskDrafts.get(id) === draft) subtaskDrafts.delete(id);
+    });
+  } finally {
+    submittingSubtasks.delete(id);
     const row = [...list.children].find(item => item.dataset.id === id);
-    const currentField = row?.querySelector('.subtask-form input');
-    if (currentField && !currentField.value) currentField.value = title;
+    const button = row?.querySelector('.subtask-form button');
+    if (button) button.disabled = false;
   }
 });
+
 
 function revealDue(id) {
   const row = [...list.children].find(item => item.dataset.id === id);
