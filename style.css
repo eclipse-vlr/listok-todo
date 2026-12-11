@@ -44,10 +44,10 @@
   --ink: #292738;
   --field-bg: #ffffffd9;
   --field-border: #b8b6d0;
-  --btn-bg: linear-gradient(160deg, #8b7cf7, #6b5ce7);
+  --btn-bg: linear-gradient(160deg, #6653cf, #5142b4);
   --btn-text: #ffffff;
-  --btn-hover: #7a6cf0;
-  --btn-active: #5a4bd4;
+  --btn-hover: #5d4ac7;
+  --btn-active: #4939a7;
   --filter-bg: #ffffffa8;
   --filter-active-bg: #e4e0ff;
   --filter-border: #9b94d4;
@@ -391,15 +391,6 @@ input::placeholder {
 }
 .edit { right: calc(2% + 44px); font-size: 21px; }
 .edit:hover { background: #ffffff63; }
-
-@media (min-width: 521px) {
-  #tasks li:last-child:nth-child(odd):not(:first-child) {
-    grid-column: 1 / -1;
-    justify-self: center;
-    width: calc(50% - clamp(7px, 1vw, 15px));
-    padding-inline: 4% 6%;
-  }
-}
 
 #empty {
   width: min(100%, 470px);
@@ -1003,8 +994,7 @@ input::placeholder {
   color: var(--text);
   font: inherit;
 }
-#tasks > .note,
-#tasks > .note:last-child:nth-child(odd):not(:first-child) {
+#tasks > .note {
   padding-bottom: 36px;
 }
 #tasks > .note::before { border-bottom-width: 28px; }
@@ -1019,19 +1009,19 @@ input::placeholder {
 .subtasks { margin-top: 2px; font-size: .88rem; }
 .subtasks summary { padding-block: 5px; }
 @media (max-width: 520px) {
-  .masthead { padding-top: 8px; }
+  .masthead { padding-top: max(8px, env(safe-area-inset-top)); }
   main { padding-top: 7px; }
   h1 { font-size: clamp(32px, 9vw, 42px); margin-bottom: .28em; }
   #add-form .entry { flex-direction: row; gap: 6px; }
   #add-form .field { min-height: 44px; padding-inline: 9px; }
   #add-form .add { width: auto; min-height: 44px; padding-inline: 10px; font-size: .88rem; }
   .summary { margin: 6px 0 2px; gap: 7px; }
-  .dial { width: 35px; }
-  .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; margin-bottom: 4px; }
-  .filters button { min-height: 36px; padding: 4px 5px; font-size: .76rem; }
+  .dial { width: 44px; }
+  .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+  .filters button { min-height: 44px; padding: 5px 7px; font-size: .8rem; }
   .task-search { margin-bottom: 7px; }
-  #task-search { min-height: 38px; }
-  #tasks { gap: 7px; }
+  #task-search { min-height: 44px; }
+  #tasks { gap: 12px; }
   #tasks > .note { padding-top: 45px; min-height: 0; }
   #tasks > .note::before { border-top-width: 32px; border-bottom-width: 28px; }
   .task-label { min-height: 36px; }
@@ -1149,4 +1139,100 @@ input::placeholder {
 @media (forced-colors: active) {
   .task-actions-toggle, .action-panel { border: 1px solid CanvasText; }
   .action-panel .delete, .pin-indicator { color: CanvasText; }
+}
+
+
+/* Final visual pass: keep the board quiet and controls easy to reach. */
+#tasks {
+  gap: clamp(14px, 2vw, 28px);
+}
+#tasks > .note {
+  min-height: 158px;
+  padding-top: clamp(52px, 4.7vw, 68px);
+}
+.task-label {
+  gap: .55em;
+  min-height: 44px;
+}
+.task-label input {
+  flex-shrink: 0;
+  min-width: 23px;
+  min-height: 23px;
+}
+.task-label span {
+  overflow-wrap: anywhere;
+}
+.task-search {
+  width: min(100%, 360px);
+}
+#task-search {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+#clear-search {
+  flex: none;
+}
+.subtasks summary {
+  min-height: 44px;
+  padding-block: 10px;
+}
+.subtasks button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.subtask-list li {
+  width: auto;
+  margin-inline: 0;
+}
+.task-actions-toggle {
+  top: 5px;
+}
+.action-panel .delete {
+  border-top: 1px solid #45425030;
+}
+[data-theme="light"] .constellation {
+  color: #5142b4;
+}
+@media (max-width: 960px) {
+  #tasks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  #tasks {
+    gap: 12px;
+  }
+  #tasks > .note {
+    min-height: 0;
+    padding-top: 52px;
+  }
+  .task-label {
+    font-size: 19px;
+  }
+  .task-search {
+    width: 100%;
+  }
+  #title-input, #task-search, #edit-title, #new-due, #edit-due,
+  .subtask-form input[type=text] {
+    font-size: 16px;
+  }
+  #today {
+    max-width: 100%;
+  }
+  .masthead-end {
+    min-width: 0;
+  }
+  .theme-toggle {
+    flex: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body, body::before, .theme-toggle, .field, .add, .filters button,
+  .action-panel button {
+    transition: none;
+  }
+  .theme-toggle:active, .add:active {
+    transform: none;
+  }
 }
